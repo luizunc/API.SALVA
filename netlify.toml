@@ -10,3 +10,23 @@
 [build.environment]
   NODE_VERSION = "18"
 
+# Configurações opcionais da API
+# Descomente e configure conforme necessário:
+
+# [build.environment]
+#   # Autenticação (opcional)
+#   # API_KEY = "sua-chave-secreta-aqui"
+#   
+#   # Rate Limiting (opcional)
+#   # RATE_LIMIT_PER_MINUTE = "60"
+#   # RATE_LIMIT_PER_HOUR = "1000"
+#   # RATE_LIMIT_UPLOADS_PER_HOUR = "10"
+#   
+#   # Banco de Dados (opcional - para migração futura)
+#   # DB_TYPE = "file"
+#   # DB_CONNECTION_STRING = ""
+#   
+#   # Armazenamento de Arquivos (opcional - para migração futura)
+#   # STORAGE_TYPE = "file"
+#   # STORAGE_CONFIG = ""
+

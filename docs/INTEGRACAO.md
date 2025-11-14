@@ -393,6 +393,98 @@ def fazer_upload(api_base_url, app_id, version, file_path, release_notes=""):
 
 ---
 
+## Autenticação
+
+A API suporta autenticação via API Key (opcional).
+
+### Configuração
+
+1. Configure a variável de ambiente `API_KEY` no Netlify
+2. Envie a API Key em todas as requisições
+
+### Uso
+
+**JavaScript:**
+```javascript
+const apiKey = 'sua-chave-aqui';
+
+// Via header (recomendado)
+const response = await fetch(url, {
+  headers: {
+    'X-API-Key': apiKey
+  }
+});
+
+// Via query parameter
+const response = await fetch(`${url}?apiKey=${apiKey}`);
+```
+
+**Python:**
+```python
+headers = {
+    'X-API-Key': 'sua-chave-aqui'
+}
+response = requests.get(url, headers=headers)
+```
+
+**Nota:** Se `API_KEY` não estiver configurada, a autenticação é desabilitada.
+
+## Rate Limiting
+
+A API implementa rate limiting para proteger contra abuso.
+
+**Limites Padrão:**
+- 60 requisições por minuto
+- 1000 requisições por hora
+- 10 uploads por hora
+
+**Configuração:**
+Configure via variáveis de ambiente no Netlify:
+- `RATE_LIMIT_PER_MINUTE`
+- `RATE_LIMIT_PER_HOUR`
+- `RATE_LIMIT_UPLOADS_PER_HOUR`
+
+**Resposta quando limite excedido (429):**
+```json
+{
+  "success": false,
+  "error": {
+    "code": "RATE_LIMIT_EXCEEDED",
+    "message": "Limite de requisições excedido...",
+    "details": {
+      "limit": 60,
+      "resetAt": "2024-01-15T10:31:00.000Z"
+    }
+  }
+}
+```
+
+## Validação de Integridade de Arquivos
+
+Todos os arquivos têm hash SHA-256 calculado automaticamente.
+
+**No upload:**
+```json
+{
+  "success": true,
+  "data": {
+    "fileInfo": {
+      "hash": "abc123def456...",
+      ...
+    }
+  }
+}
+```
+
+**No download:**
+- Header `X-File-Hash` contém o hash do arquivo
+- Valide o hash para garantir integridade
+
+**Validação opcional no download:**
+```
+/.netlify/functions/download-file?appId=minha-app&fileName=arquivo.exe&hash=abc123...
+```
+
 ## Tratamento de Erros
 
 ### Códigos de Erro
@@ -407,6 +499,9 @@ A API retorna códigos de erro padronizados:
 | `INVALID_JSON` | Body JSON inválido |
 | `INVALID_APP_ID` | appId inválido |
 | `NO_VERSIONS_FOUND` | Nenhuma versão encontrada |
+| `UNAUTHORIZED` | API Key inválida ou não fornecida |
+| `RATE_LIMIT_EXCEEDED` | Limite de requisições excedido |
+| `FILE_INTEGRITY_FAILED` | Hash do arquivo não confere |
 | `INTERNAL_ERROR` | Erro interno do servidor |
 
 ### Exemplo de Resposta de Erro

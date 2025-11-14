@@ -5,11 +5,13 @@
  * Desenvolvida para Salva Soluções
  */
 
-const { success, error, handleCORS } = require('./utils/response');
-const { generateFileName, saveFile, getDownloadUrl } = require('./utils/fileStorage');
-const { addAppVersion } = require('./utils/storage');
-const { validateUploadData, sanitizeString } = require('./utils/validator');
-const logger = require('./utils/logger');
+const { success, error, handleCORS } = require('./lib/http');
+const { generateFileName, saveFile, getDownloadUrl } = require('./lib/storage/file');
+const { addAppVersion } = require('./lib/storage');
+const { validateUploadData, sanitizeString } = require('./lib/validation');
+const logger = require('./lib/logging');
+const { requireAuth } = require('./lib/auth');
+const { checkRateLimit } = require('./lib/security');
 
 // Parse multipart/form-data manualmente (simplificado)
 function parseMultipartFormData(body, boundary) {
@@ -67,6 +69,23 @@ exports.handler = async (event, context) => {
     return error('Método não permitido. Use POST.', 405, 'METHOD_NOT_ALLOWED');
   }
 
+  // Verificar autenticação
+  const auth = requireAuth(event);
+  if (!auth.authorized) {
+    logger.warn('Unauthorized request', { requestId });
+    return error(auth.error.message, auth.error.statusCode, auth.error.code);
+  }
+
+  // Verificar rate limit (upload tem limite mais restritivo)
+  const rateLimit = checkRateLimit(event, true);
+  if (!rateLimit.allowed) {
+    logger.warn('Rate limit exceeded', { requestId, message: rateLimit.message });
+    return error(rateLimit.message, 429, 'RATE_LIMIT_EXCEEDED', {
+      limit: rateLimit.limit,
+      resetAt: rateLimit.resetAt
+    });
+  }
+
   try {
     const contentType = event.headers['content-type'] || event.headers['Content-Type'] || '';
     
@@ -117,7 +136,7 @@ exports.handler = async (event, context) => {
     // Gerar nome único para o arquivo
     const uniqueFileName = generateFileName(fileName, sanitizedAppId, sanitizedVersion);
     
-    // Salvar arquivo
+    // Salvar arquivo (já calcula hash automaticamente)
     const fileInfo = saveFile(fileData, uniqueFileName, sanitizedAppId, sanitizedVersion);
 
     // Obter URL base (se disponível)
@@ -128,13 +147,14 @@ exports.handler = async (event, context) => {
     // Criar URL de download
     const downloadUrl = getDownloadUrl(sanitizedAppId, uniqueFileName, baseUrl);
 
-    // Registrar versão no sistema
+    // Registrar versão no sistema (incluindo hash)
     const versionData = {
       version: sanitizedVersion,
       downloadUrl: downloadUrl,
       fileName: uniqueFileName,
       originalFileName: fileName,
       fileSize: fileInfo.size,
+      fileHash: fileInfo.hash, // Hash SHA-256 do arquivo
       contentType: fileContentType || 'application/octet-stream',
       releaseNotes: sanitizedReleaseNotes,
       forceUpdate: fields.forceUpdate === 'true' || fields.forceUpdate === true
@@ -157,9 +177,13 @@ exports.handler = async (event, context) => {
         fileName: uniqueFileName,
         originalFileName: fileName,
         size: fileInfo.size,
+        hash: fileInfo.hash,
         downloadUrl: downloadUrl
       },
-      totalVersions: updatedVersions.length
+      totalVersions: updatedVersions.length,
+      rateLimit: {
+        remaining: rateLimit.remaining
+      }
     }, 201, { requestId });
 
   } catch (err) {

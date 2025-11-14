@@ -262,13 +262,35 @@ def check_for_update(app_id, current_version):
     return None
 ```
 
+## Recursos Implementados
+
+### Autenticação (Opcional)
+- Autenticação via API Key
+- Configure `API_KEY` no Netlify para habilitar
+- Se não configurada, API funciona sem autenticação
+
+### Rate Limiting
+- Limite de requisições por minuto/hora
+- Limite de uploads por hora
+- Configurável via variáveis de ambiente
+
+### Validação de Integridade
+- Hash SHA-256 calculado automaticamente em todos os uploads
+- Validação de integridade no download (opcional)
+- Header `X-File-Hash` retornado em downloads
+
+### Preparado para Migração
+- Abstração para banco de dados persistente
+- Abstração para armazenamento persistente
+- Fácil migração para FaunaDB, MongoDB, S3, etc.
+
 ## Limitações do Armazenamento Atual
 
 O sistema atual usa armazenamento temporário:
 
 - **Dados (JSON)**: Armazenados em `/tmp` - podem ser perdidos após inatividade
 - **Arquivos**: Armazenados em `/tmp/app-uploads` - podem ser perdidos após inatividade
-- Não é ideal para produção com muitos dados ou arquivos grandes
+- **Solução**: Use as abstrações em `lib/storage/database.js` e `lib/storage/adapter.js` para migrar facilmente
 
 ### Soluções Recomendadas para Produção:
 
@@ -353,12 +375,22 @@ API.SALVA/
 │       ├── download-file.js     # Download de arquivos
 │       ├── get-versions.js      # Listar versões
 │       ├── register-version.js  # Registrar versão
-│       └── utils/               # Utilitários
-│           ├── storage.js       # Armazenamento de dados
-│           ├── fileStorage.js  # Armazenamento de arquivos
-│           ├── response.js      # Respostas HTTP padronizadas
-│           ├── validator.js     # Validações e sanitização
-│           └── logger.js        # Sistema de logs
+│       └── lib/                  # Bibliotecas e utilitários organizados
+│           ├── auth/             # Autenticação
+│           │   └── index.js      # API Key authentication
+│           ├── storage/           # Armazenamento
+│           │   ├── index.js      # Armazenamento de dados (versões)
+│           │   ├── file.js       # Armazenamento de arquivos
+│           │   ├── database.js   # Abstração para banco de dados
+│           │   └── adapter.js    # Abstração para storage persistente
+│           ├── validation/       # Validação
+│           │   └── index.js      # Validações e sanitização
+│           ├── security/         # Segurança
+│           │   └── index.js      # Rate limiting
+│           ├── logging/          # Logs
+│           │   └── index.js      # Sistema de logs estruturado
+│           └── http/             # HTTP
+│               └── index.js      # Respostas HTTP padronizadas
 ├── docs/                        # Documentação
 │   ├── INTEGRACAO.md           # Guia de integração
 │   ├── API.md                  # Referência da API
@@ -374,12 +406,16 @@ API.SALVA/
 
 A API inclui:
 
+- **Autenticação via API Key** (opcional, configurável)
+- **Rate Limiting** para proteção contra abuso
+- **Validação de hash SHA-256** para integridade de arquivos
 - Validação robusta de entrada
 - Sanitização de dados
 - Headers de segurança (X-Content-Type-Options, X-Frame-Options)
 - Logs estruturados para auditoria
 - Tratamento de erros padronizado
 - CORS configurado corretamente
+- Proteção contra path traversal
 
 ## Status e Monitoramento
 

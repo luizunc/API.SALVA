@@ -5,10 +5,12 @@
  * Desenvolvida para Salva Soluções
  */
 
-const { success, error, handleCORS } = require('./utils/response');
-const { addAppVersion } = require('./utils/storage');
-const { validateVersionData, sanitizeString } = require('./utils/validator');
-const logger = require('./utils/logger');
+const { success, error, handleCORS } = require('./lib/http');
+const { addAppVersion } = require('./lib/storage');
+const { validateVersionData, sanitizeString } = require('./lib/validation');
+const logger = require('./lib/logging');
+const { requireAuth } = require('./lib/auth');
+const { checkRateLimit } = require('./lib/security');
 
 exports.handler = async (event, context) => {
   const requestId = context.requestId || Math.random().toString(36).substring(7);
@@ -24,6 +26,23 @@ exports.handler = async (event, context) => {
   if (event.httpMethod !== 'POST') {
     logger.warn('Method not allowed', { requestId, method: event.httpMethod });
     return error('Método não permitido. Use POST.', 405, 'METHOD_NOT_ALLOWED');
+  }
+
+  // Verificar autenticação
+  const auth = requireAuth(event);
+  if (!auth.authorized) {
+    logger.warn('Unauthorized request', { requestId });
+    return error(auth.error.message, auth.error.statusCode, auth.error.code);
+  }
+
+  // Verificar rate limit
+  const rateLimit = checkRateLimit(event, false);
+  if (!rateLimit.allowed) {
+    logger.warn('Rate limit exceeded', { requestId, message: rateLimit.message });
+    return error(rateLimit.message, 429, 'RATE_LIMIT_EXCEEDED', {
+      limit: rateLimit.limit,
+      resetAt: rateLimit.resetAt
+    });
   }
 
   try {
@@ -82,7 +101,12 @@ exports.handler = async (event, context) => {
       version: sanitizedVersionData,
       totalVersions: updatedVersions.length,
       note: 'Para upload de arquivos, use o endpoint /upload-file'
-    }, 201, { requestId });
+    }, 201, { 
+      requestId,
+      rateLimit: {
+        remaining: rateLimit.remaining
+      }
+    });
 
   } catch (err) {
     logger.error('Register version error', err, { requestId });

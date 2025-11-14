@@ -9,6 +9,13 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 
+/**
+ * Calcula hash SHA-256 de um buffer
+ */
+function calculateFileHash(fileBuffer) {
+  return crypto.createHash('sha256').update(fileBuffer).digest('hex');
+}
+
 // Diretório para armazenar arquivos temporariamente
 // Em produção, use Netlify Blob Storage ou serviço externo
 const UPLOAD_DIR = path.join('/tmp', 'app-uploads');
@@ -40,10 +47,14 @@ function saveFile(fileBuffer, fileName, appId, version) {
   const filePath = path.join(appDir, fileName);
   fs.writeFileSync(filePath, fileBuffer);
   
+  // Calcular hash do arquivo
+  const fileHash = calculateFileHash(fileBuffer);
+  
   return {
     fileName,
     filePath,
     size: fileBuffer.length,
+    hash: fileHash,
     uploadedAt: new Date().toISOString()
   };
 }
@@ -56,10 +67,34 @@ function getFile(appId, fileName) {
     return null;
   }
   
+  const buffer = fs.readFileSync(filePath);
+  const stats = fs.statSync(filePath);
+  const hash = calculateFileHash(buffer);
+  
   return {
     filePath,
-    buffer: fs.readFileSync(filePath),
-    stats: fs.statSync(filePath)
+    buffer,
+    stats,
+    hash
+  };
+}
+
+/**
+ * Valida integridade de arquivo comparando hash
+ */
+function validateFileIntegrity(fileBuffer, expectedHash) {
+  if (!expectedHash) {
+    return { valid: true, message: 'Hash não fornecido para validação' };
+  }
+  
+  const actualHash = calculateFileHash(fileBuffer);
+  const isValid = actualHash === expectedHash;
+  
+  return {
+    valid: isValid,
+    expectedHash,
+    actualHash,
+    message: isValid ? 'Arquivo íntegro' : 'Hash não confere - arquivo pode estar corrompido'
   };
 }
 
@@ -124,6 +159,8 @@ module.exports = {
   listFiles,
   deleteFile,
   deleteAppFiles,
-  ensureUploadDir
+  ensureUploadDir,
+  calculateFileHash,
+  validateFileIntegrity
 };
 

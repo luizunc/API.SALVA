@@ -5,10 +5,12 @@
  * Desenvolvida para Salva Soluções
  */
 
-const { success, error, handleCORS } = require('./utils/response');
-const { checkForUpdate } = require('./utils/storage');
-const { validateCheckUpdateParams } = require('./utils/validator');
-const logger = require('./utils/logger');
+const { success, error, handleCORS } = require('./lib/http');
+const { checkForUpdate } = require('./lib/storage');
+const { validateCheckUpdateParams } = require('./lib/validation');
+const logger = require('./lib/logging');
+const { requireAuth } = require('./lib/auth');
+const { checkRateLimit } = require('./lib/security');
 
 exports.handler = async (event, context) => {
   const requestId = context.requestId || Math.random().toString(36).substring(7);
@@ -24,6 +26,23 @@ exports.handler = async (event, context) => {
   if (event.httpMethod !== 'GET' && event.httpMethod !== 'POST') {
     logger.warn('Method not allowed', { requestId, method: event.httpMethod });
     return error('Método não permitido. Use GET ou POST.', 405, 'METHOD_NOT_ALLOWED');
+  }
+
+  // Verificar autenticação
+  const auth = requireAuth(event);
+  if (!auth.authorized) {
+    logger.warn('Unauthorized request', { requestId });
+    return error(auth.error.message, auth.error.statusCode, auth.error.code);
+  }
+
+  // Verificar rate limit
+  const rateLimit = checkRateLimit(event, false);
+  if (!rateLimit.allowed) {
+    logger.warn('Rate limit exceeded', { requestId, message: rateLimit.message });
+    return error(rateLimit.message, 429, 'RATE_LIMIT_EXCEEDED', {
+      limit: rateLimit.limit,
+      resetAt: rateLimit.resetAt
+    });
   }
 
   try {
@@ -64,7 +83,12 @@ exports.handler = async (event, context) => {
       latestVersion: updateInfo.latestVersion 
     });
 
-    return success(updateInfo, 200, { requestId });
+    return success(updateInfo, 200, { 
+      requestId,
+      rateLimit: {
+        remaining: rateLimit.remaining
+      }
+    });
 
   } catch (err) {
     logger.error('Check update error', err, { requestId });

@@ -12,7 +12,39 @@ https://sua-api.netlify.app/.netlify/functions
 
 ## Autenticação
 
-Atualmente, a API não requer autenticação. Para produção, considere implementar autenticação via API keys ou JWT.
+A API suporta autenticação via API Key (opcional).
+
+**Como usar:**
+1. Configure a variável de ambiente `API_KEY` no Netlify
+2. Envie a API Key no header `X-API-Key` ou query parameter `apiKey`
+
+**Exemplo:**
+```javascript
+// Via header (recomendado)
+fetch('/.netlify/functions/upload-file', {
+  method: 'POST',
+  headers: {
+    'X-API-Key': 'sua-chave-aqui'
+  },
+  body: formData
+});
+
+// Via query parameter
+fetch('/.netlify/functions/check-update?appId=minha-app&currentVersion=1.0.0&apiKey=sua-chave-aqui');
+```
+
+**Resposta quando não autenticado (401):**
+```json
+{
+  "success": false,
+  "error": {
+    "message": "API Key inválida ou não fornecida",
+    "code": "UNAUTHORIZED"
+  }
+}
+```
+
+**Nota:** Se `API_KEY` não estiver configurada, a autenticação é desabilitada e todas as requisições são permitidas.
 
 ## Formato de Resposta
 
@@ -393,11 +425,32 @@ Todos os erros seguem o formato:
 
 ## Rate Limiting
 
-Atualmente não há rate limiting implementado. Para produção com alto tráfego, considere implementar:
+A API implementa rate limiting para proteger contra abuso:
 
-- Limite de requisições por IP
-- Limite de uploads por appId
-- Throttling baseado em tempo
+**Limites Padrão:**
+- Requisições gerais: 60 por minuto, 1000 por hora
+- Uploads: 10 por hora
+
+**Configuração:**
+Configure via variáveis de ambiente no Netlify:
+- `RATE_LIMIT_PER_MINUTE`: Limite de requisições por minuto (padrão: 60)
+- `RATE_LIMIT_PER_HOUR`: Limite de requisições por hora (padrão: 1000)
+- `RATE_LIMIT_UPLOADS_PER_HOUR`: Limite de uploads por hora (padrão: 10)
+
+**Resposta quando limite excedido (429):**
+```json
+{
+  "success": false,
+  "error": {
+    "message": "Limite de requisições excedido. Máximo: 60 por minuto.",
+    "code": "RATE_LIMIT_EXCEEDED",
+    "details": {
+      "limit": 60,
+      "resetAt": "2024-01-15T10:31:00.000Z"
+    }
+  }
+}
+```
 
 ---
 
@@ -429,6 +482,15 @@ Para produção:
 ---
 
 ## Changelog
+
+### v1.1.0 (2024-01-15)
+- Autenticação via API Key (opcional)
+- Rate limiting implementado
+- Validação de hash SHA-256 de arquivos
+- Abstração para banco de dados persistente
+- Abstração para armazenamento persistente
+- Headers de hash em downloads
+- Validação de integridade de arquivos
 
 ### v1.0.0 (2024-01-15)
 - Upload de arquivos
