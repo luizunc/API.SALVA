@@ -1,0 +1,32 @@
+{
+  "name": "api-atualizador-apps-salva",
+  "version": "1.0.0",
+  "description": "API desenvolvida pela Salva Soluções para gerenciar atualizações automáticas das aplicações da equipe",
+  "main": "index.js",
+  "scripts": {
+    "dev": "netlify dev",
+    "build": "echo 'Build completo'",
+    "deploy": "netlify deploy --prod"
+  },
+  "keywords": [
+    "netlify",
+    "api",
+    "updater",
+    "serverless",
+    "application-updater",
+    "version-control"
+  ],
+  "author": "Luiz Unc (luizunc) e Salva Soluções",
+  "license": "MIT",
+  "copyright": "Copyright (c) 2024 Luiz Unc (luizunc) e Salva Soluções",
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "dependencies": {
+    "@netlify/functions": "^2.0.0"
+  },
+  "devDependencies": {
+    "netlify-cli": "^17.0.0"
+  }
+}
+
